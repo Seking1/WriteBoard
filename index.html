@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6f4ee">
+  <meta name="description" content="墨板——一个轻量、顺手的网页白板，支持自由绘制、常用图形、流程图、思维导图、Markdown、待办、表格、文本、批注与连线。">
+  <title>墨板 · 在线白板</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="墨板首页" title="墨板 · 回到画布">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4.6 15.4c2.1-5.4 4.3-5.4 6.4 0s4.3 5.4 6.4 0" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+            <circle cx="18.4" cy="6.4" r="1.6" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>墨板</strong>
+          <small>WHITEBOARD</small>
+        </span>
+      </a>
+
+      <div class="title-wrap">
+        <span class="title-label">画布</span>
+        <input id="board-title" class="board-title" type="text" value="未命名白板" maxlength="48" spellcheck="false" autocomplete="off" aria-label="画布名称">
+      </div>
+
+      <div class="top-actions">
+        <div class="history-group" role="group" aria-label="历史记录">
+          <button class="icon-btn" id="undo-btn" type="button" data-icon="undo" data-tip="撤销  Ctrl+Z" aria-label="撤销" disabled></button>
+          <button class="icon-btn" id="redo-btn" type="button" data-icon="redo" data-tip="重做  Ctrl+Shift+Z" aria-label="重做" disabled></button>
+        </div>
+
+        <div class="menu-wrap">
+          <button class="btn ghost" id="file-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span data-icon="file"></span><span>文件</span><span data-icon="chevronDown" class="tiny"></span>
+          </button>
+          <div class="dropdown" id="file-menu" role="menu" hidden>
+            <button class="menu-item" type="button" role="menuitem" data-menu-action="new">
+              <span data-icon="plus"></span><span>新建空白画布</span>
+            </button>
+            <button class="menu-item" type="button" role="menuitem" data-menu-action="sample">
+              <span data-icon="sparkles"></span><span>加载示例画布</span>
+            </button>
+            <div class="menu-sep" role="separator"></div>
+            <button class="menu-item" type="button" role="menuitem" data-menu-action="export-png">
+              <span data-icon="image"></span><span>导出 PNG 图片</span>
+            </button>
+            <button class="menu-item" type="button" role="menuitem" data-menu-action="export-svg">
+              <span data-icon="code"></span><span>导出 SVG 矢量图</span>
+            </button>
+            <button class="menu-item" type="button" role="menuitem" data-menu-action="export-json">
+              <span data-icon="download"></span><span>导出 JSON 文件</span>
+            </button>
+            <div class="menu-sep" role="separator"></div>
+            <button class="menu-item" type="button" role="menuitem" data-menu-action="import-json">
+              <span data-icon="upload"></span><span>导入 JSON 文件</span>
+            </button>
+          </div>
+        </div>
+
+        <button class="user-chip" id="user-btn" type="button" aria-haspopup="dialog" aria-label="切换本地用户" title="切换本地用户">
+          <span class="user-avatar" id="user-avatar" aria-hidden="true"></span>
+          <span class="user-chip-name" id="user-chip-name">选择用户</span>
+          <span data-icon="chevronDown" class="tiny" aria-hidden="true"></span>
+        </button>
+
+        <div class="save-status" id="save-status" title="所有更改都会自动保存在本机浏览器中">
+          <i></i><span>已保存</span>
+        </div>
+
+        <button class="icon-btn" id="inspector-toggle" type="button" data-icon="panelRight" aria-label="显示或隐藏属性面板" title="显示/隐藏属性面板"></button>
+        <button class="icon-btn" id="help-btn" type="button" data-icon="help" data-tip="帮助与快捷键  ?" aria-label="帮助与快捷键"></button>
+      </div>
+    </header>
+
+    <nav class="board-bar" id="board-bar" aria-label="画布标签">
+      <div class="board-tabs" id="board-tabs" role="tablist" aria-label="打开的画布"></div>
+      <button class="icon-btn small board-add-btn" id="board-add" type="button" data-icon="plus" aria-label="新建画布" title="新建画布"></button>
+      <div class="menu-wrap board-library-wrap">
+        <button class="btn ghost board-library-btn" id="board-library-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="board-library-menu">
+          <span data-icon="file"></span><span class="board-library-label">全部画布</span><span data-icon="chevronDown" class="tiny"></span>
+        </button>
+        <div class="dropdown board-library-menu" id="board-library-menu" role="menu" aria-label="全部画布" hidden></div>
+      </div>
+    </nav>
+
+    <main class="workspace">
+      <div class="canvas-wrap" id="canvas-wrap" data-bg="dots">
+        <svg id="board" xmlns="http://www.w3.org/2000/svg" data-tool="select" aria-label="白板画布">
+          <g id="world"></g>
+          <g id="world-overlay" pointer-events="none"></g>
+          <g id="world-comments"></g>
+          <g id="overlay"></g>
+        </svg>
+
+        <div id="empty-state" class="empty-state" hidden>
+          <span class="empty-icon" data-icon="pen" data-size="26"></span>
+          <strong>空白画布，等你落笔</strong>
+          <p>从左侧挑一个工具，直接双击空白处书写，或右键空白处新建元素。</p>
+          <div class="empty-keys"><kbd>P</kbd> 画笔 <span class="dot">·</span> <kbd>S</kbd> 形状 <span class="dot">·</span> <kbd>M</kbd> 思维导图 <span class="dot">·</span> <kbd>B</kbd> 表格 <span class="dot">·</span> <kbd>D</kbd> 待办 <span class="dot">·</span> <kbd>A</kbd> 批注 <span class="dot">·</span> <kbd>K</kbd> Markdown <span class="dot">·</span> <kbd>F</kbd> 文件链接</div>
+        </div>
+
+        <aside class="tool-rail" id="tool-rail" aria-label="工具栏"></aside>
+        <div class="shape-flyout" id="shape-flyout" hidden></div>
+        <div class="shape-flyout table-flyout" id="table-flyout" hidden></div>
+        <div class="shape-flyout canvas-shape-picker" id="canvas-shape-picker" hidden></div>
+        <div class="hint-bar" id="hint-bar" aria-live="polite"></div>
+
+        <div class="zoom-bar" role="group" aria-label="画布缩放">
+          <button class="zoom-btn" id="zoom-out" type="button" data-icon="minus" aria-label="缩小" title="缩小"></button>
+          <button class="zoom-label" id="zoom-label" type="button" title="重置为 100%">100%</button>
+          <button class="zoom-btn" id="zoom-in" type="button" data-icon="plus" aria-label="放大" title="放大"></button>
+          <span class="zoom-divider" aria-hidden="true"></span>
+          <button class="zoom-btn" id="zoom-fit" type="button" data-icon="fit" aria-label="适应画布内容" title="适应画布内容 (Shift+1)"></button>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+
+      <aside class="inspector" id="inspector" aria-label="属性面板">
+        <div class="inspector-head">
+          <div>
+            <span class="eyebrow">INSPECTOR</span>
+            <h2 id="inspector-title">画布</h2>
+          </div>
+          <button class="icon-btn small" id="inspector-close" type="button" data-icon="chevronRight" aria-label="收起属性面板" title="收起面板"></button>
+        </div>
+        <div class="inspector-body" id="inspector-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <input type="file" id="import-input" accept="application/json,.json" hidden>
+
+  <div class="context-menu" id="context-menu" role="menu" aria-label="对象快捷操作" hidden>
+    <button type="button" class="context-item" role="menuitem" data-context-act="edit">
+      <span class="context-icon" data-icon="text" data-size="16"></span>
+      <span class="context-item-label">编辑文字</span>
+      <span class="context-shortcut">双击</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-context-act="annotate">
+      <span class="context-icon" data-icon="comment" data-size="16"></span>
+      <span class="context-item-label">添加批注</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-context-act="duplicate">
+      <span class="context-icon" data-icon="plus" data-size="16"></span>
+      <span class="context-item-label">创建副本</span>
+      <span class="context-shortcut">Ctrl D</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-context-act="copy">
+      <span class="context-icon" data-icon="copy" data-size="16"></span>
+      <span class="context-item-label">复制</span>
+      <span class="context-shortcut">Ctrl C</span>
+    </button>
+    <div class="context-sep" role="separator"></div>
+    <div class="context-caption" id="context-layer-caption" hidden></div>
+    <button type="button" class="context-item" role="menuitem" data-context-act="up">
+      <span class="context-icon" data-icon="arrowUp" data-size="16"></span>
+      <span class="context-item-label">上移一层</span>
+      <span class="context-shortcut context-layer-hint" data-context-hint="up"></span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-context-act="down">
+      <span class="context-icon" data-icon="arrowDown" data-size="16"></span>
+      <span class="context-item-label">下移一层</span>
+      <span class="context-shortcut context-layer-hint" data-context-hint="down"></span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-context-act="front">
+      <span class="context-icon" data-icon="front" data-size="16"></span>
+      <span class="context-item-label">置于顶层</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-context-act="back">
+      <span class="context-icon" data-icon="back" data-size="16"></span>
+      <span class="context-item-label">置于底层</span>
+    </button>
+    <div class="context-sep" role="separator"></div>
+    <button type="button" class="context-item danger" role="menuitem" data-context-act="delete">
+      <span class="context-icon" data-icon="trash" data-size="16"></span>
+      <span class="context-item-label">删除</span>
+      <span class="context-shortcut">Delete</span>
+    </button>
+  </div>
+
+  <div class="context-menu canvas-context-menu" id="canvas-context-menu" role="menu" aria-label="在空白处新建" hidden>
+    <div class="context-caption">在此处新建</div>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="text">
+      <span class="context-icon" data-icon="text" data-size="16"></span>
+      <span class="context-item-label">文本</span>
+      <span class="context-shortcut">T</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="shape">
+      <span class="context-icon" data-icon="workflow" data-size="16"></span>
+      <span class="context-item-label">形状</span>
+      <span class="context-shortcut">选择</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="line">
+      <span class="context-icon" data-icon="line" data-size="16"></span>
+      <span class="context-item-label">连线</span>
+      <span class="context-shortcut">L</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="mindmap">
+      <span class="context-icon" data-icon="mindmap" data-size="16"></span>
+      <span class="context-item-label">思维导图</span>
+      <span class="context-shortcut">M</span>
+    </button>
+    <div class="context-sep" role="separator"></div>
+    <div class="context-caption">内容卡片</div>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="table">
+      <span class="context-icon" data-icon="table" data-size="16"></span>
+      <span class="context-item-label">表格</span>
+      <span class="context-shortcut">B</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="todo">
+      <span class="context-icon" data-icon="todo" data-size="16"></span>
+      <span class="context-item-label">待办</span>
+      <span class="context-shortcut">D</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="markdown">
+      <span class="context-icon" data-icon="markdown" data-size="16"></span>
+      <span class="context-item-label">Markdown</span>
+      <span class="context-shortcut">K</span>
+    </button>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="filelink">
+      <span class="context-icon" data-icon="link" data-size="16"></span>
+      <span class="context-item-label">文件链接</span>
+      <span class="context-shortcut">F</span>
+    </button>
+    <div class="context-sep" role="separator"></div>
+    <button type="button" class="context-item" role="menuitem" data-canvas-create="comment">
+      <span class="context-icon" data-icon="comment" data-size="16"></span>
+      <span class="context-item-label">批注</span>
+      <span class="context-shortcut">A</span>
+    </button>
+  </div>
+
+  <div class="context-menu" id="comment-context-menu" role="menu" aria-label="批注快捷操作" hidden>
+    <button type="button" class="context-item danger" role="menuitem" data-comment-menu-act="delete">
+      <span class="context-icon" data-icon="trash" data-size="16"></span>
+      <span class="context-item-label" id="comment-menu-delete-label">删除批注</span>
+    </button>
+  </div>
+
+  <div class="connector-popover" id="connector-shape-menu" role="dialog" aria-label="连接线终点形状" hidden>
+    <div class="connector-popover-head">
+      <div>
+        <strong>在连线终点新建</strong>
+        <span>选择形状后连接到它</span>
+      </div>
+      <button class="icon-btn connector-close" id="connector-shape-close" type="button" data-icon="close" aria-label="关闭连接线终点形状菜单"></button>
+    </div>
+    <div class="shape-grid connector-shape-grid" id="connector-shape-grid" role="menu"></div>
+    <div class="connector-popover-foot">
+      <button class="connector-customize-btn" id="connector-shape-customize" type="button">自定义形状…</button>
+    </div>
+  </div>
+
+  <div class="selection-quickbar" id="selection-quickbar" role="toolbar" aria-label="所选对象快捷操作" hidden>
+    <span class="selection-quickbar-count" id="selection-quickbar-count"></span>
+    <span class="selection-quickbar-divider" aria-hidden="true"></span>
+    <button type="button" class="selection-quickbar-btn" id="selection-quickbar-lock" data-selection-act="lock">
+      <span class="selection-quickbar-icon" id="selection-quickbar-lock-icon"></span>
+      <span id="selection-quickbar-lock-label">锁定</span>
+    </button>
+    <button type="button" class="selection-quickbar-btn" id="selection-quickbar-bind" data-selection-act="bind">
+      <span class="selection-quickbar-icon" id="selection-quickbar-bind-icon"></span>
+      <span id="selection-quickbar-bind-label">绑定</span>
+    </button>
+  </div>
+
+  <div class="modal" id="help-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <button class="modal-close icon-btn" id="help-close" type="button" data-icon="close" aria-label="关闭帮助"></button>
+      <div class="modal-hero">
+        <span class="modal-badge" data-icon="sparkles" data-size="20"></span>
+        <span class="eyebrow">QUICK GUIDE</span>
+        <h2 id="help-title">让想法自由生长</h2>
+        <p>墨板把「随手画」和「结构化表达」放在同一张纸上。下面是常用操作与快捷键。</p>
+      </div>
+      <div class="help-columns">
+        <section>
+          <h3>创作工具</h3>
+          <ul class="shortcut-list">
+            <li><span><kbd>V</kbd> 选择与移动</span><span class="muted">双击对象编辑；双击空白新建文本</span></li>
+            <li><span><kbd>P</kbd> 画笔</span><span class="muted">按住鼠标自由绘制</span></li>
+            <li><span><kbd>E</kbd> 橡皮</span><span class="muted">点击或划过对象</span></li>
+            <li><span><kbd>L</kbd> 连线</span><span class="muted">拖到对象上自动吸附</span></li>
+            <li><span><kbd>S</kbd> 形状</span><span class="muted">常用图形与流程图符号</span></li>
+            <li><span><kbd>M</kbd> 思维导图</span><span class="muted">Tab 子主题 · Enter 同级</span></li>
+            <li><span><kbd>B</kbd> 表格</span><span class="muted">点击工具打开方格图拖选行列，表格跟随鼠标后点击画布放置；也可在画布拖出 · 双击单元格 · Tab 下一格</span></li>
+            <li><span><kbd>T</kbd> 文本</span><span class="muted">点击画布直接输入；离开编辑后文本框自动贴合内容；外围浅色虚线框用于整体感；长文本可切换滚动模式</span></li>
+            <li><span><kbd>D</kbd> 待办</span><span class="muted">点击画布添加待办清单</span></li>
+          <li><span><kbd>A</kbd> 批注</span><span class="muted">点击对象/空白处，或右键任意对象添加批注；思维导图会贴到具体主题节点；同一目标的批注合并为右上角的数量圆圈，圆圈只压住对象一角，点击后在圆圈位置展开为批注框</span></li>
+            <li><span><kbd>K</kbd> Markdown</span><span class="muted">粘贴或输入 Markdown · 支持格式按钮</span></li>
+            <li><span><kbd>F</kbd> 文件链接</span><span class="muted">粘贴本地路径或网页链接</span></li>
+            <li><span>拖出连线</span><span class="muted">选中任意内容对象，拖动侧边圆点拉出连线；拖到其他对象自动连接，拖到思维导图主题节点会精确吸附该节点；拖到空白处弹出终点形状候选框，关闭候选框会删除该线段；候选形状可在弹窗或右侧画布设置中自定义</span></li>
+          </ul>
+        </section>
+        <section>
+          <h3>画布操作</h3>
+          <ul class="shortcut-list">
+            <li><span><kbd>画布标签</kbd></span><span class="muted">同时打开多个画布；只有当前画布会渲染，后台画布只保留数据</span></li>
+            <li><span>框选多个对象</span><span class="muted">上方快捷栏可锁定所选对象或绑定为元素组；锁定后不能移动或缩放，绑定后拖动任一成员整组移动；选中绑定或锁定对象时，右侧显示完整绑定组和锁定组，可逐个或整组解锁、解绑</span></li>
+            <li><span><kbd>空格</kbd> + 拖动</span><span class="muted">平移画布</span></li>
+            <li><span><kbd>滚轮</kbd></span><span class="muted">上下左右平移</span></li>
+            <li><span><kbd>Ctrl</kbd> + 滚轮</span><span class="muted">以指针为中心缩放</span></li>
+            <li><span><kbd>Shift</kbd> + <kbd>1</kbd></span><span class="muted">适应全部内容</span></li>
+            <li><span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span><span class="muted">撤销 · 加 Shift 重做</span></li>
+            <li><span><kbd>Ctrl</kbd> + <kbd>D</kbd></span><span class="muted">创建副本 · 方向键微调</span></li>
+            <li><span><kbd>Delete</kbd></span><span class="muted">删除所选对象</span></li>
+            <li><span><kbd>Shift</kbd> + 点击</span><span class="muted">多选对象</span></li>
+            <li><span><kbd>右键</kbd> 对象</span><span class="muted">打开快捷操作菜单并添加批注；层级移动支持任意对象，重叠时只比较重叠对象；右键批注圆圈可快捷删除</span></li>
+            <li><span><kbd>右键</kbd> 空白</span><span class="muted">在点击位置新建文本、形状、连线、思维导图、表格、待办、Markdown、文件链接或批注</span></li>
+          </ul>
+        </section>
+      </div>
+      <div class="modal-tips">
+        <div><span data-icon="check"></span><p>画布内容会自动保存在当前浏览器中，刷新页面也不会丢失。</p></div>
+        <div><span data-icon="check"></span><p>从「文件」菜单可以导出 PNG、SVG 或 JSON，也可以导入之前保存的 JSON。</p></div>
+      </div>
+      <div class="modal-foot">
+        <span class="muted">小提示：按 <kbd>Esc</kbd> 可以退出当前工具或关闭面板。</span>
+        <button class="btn primary" id="help-done" type="button">开始创作</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="user-modal" hidden>
+    <div class="modal-card user-modal-card" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+      <button class="modal-close icon-btn" id="user-close" type="button" data-icon="close" aria-label="关闭用户窗口"></button>
+      <div class="modal-hero">
+        <span class="modal-badge" data-icon="user" data-size="20"></span>
+        <span class="eyebrow">LOCAL PROFILE</span>
+        <h2 id="user-modal-title">本地用户</h2>
+        <p id="user-modal-copy">用户和画布只保存在当前浏览器中，不会上传服务器。不同用户会保留各自的画布文件。</p>
+      </div>
+      <div class="user-modal-body">
+        <section class="user-section">
+          <div class="user-section-head"><span>选择用户</span><span id="user-count-label"></span></div>
+          <div class="user-list" id="user-list"></div>
+        </section>
+        <p class="user-legacy-note" id="user-legacy-note" hidden>检测到当前浏览器里已有旧画布，创建第一个用户时会一并继承。</p>
+        <form class="user-create-form" id="user-create-form">
+          <label class="user-create-label" for="user-name-input">新建用户</label>
+          <div class="user-create-row">
+            <input class="user-name-input" id="user-name-input" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="输入用户名，例如：张三">
+            <button class="btn primary" id="user-create-btn" type="submit">创建并进入</button>
+          </div>
+          <p class="form-error" id="user-error" role="alert" hidden></p>
+          <p class="form-note">再次使用相同名字会直接切换到已有用户。用户数据仅保存在当前浏览器；更换浏览器或设备不会自动同步。</p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="link-modal" hidden>
+    <div class="modal-card link-modal-card" role="dialog" aria-modal="true" aria-labelledby="link-modal-title">
+      <button class="modal-close icon-btn" id="link-close" type="button" data-icon="close" aria-label="关闭文件链接窗口"></button>
+      <div class="link-modal-head">
+        <span class="eyebrow">FILE LINK</span>
+        <h2 class="link-modal-title" id="link-modal-title">插入文件链接</h2>
+        <p class="link-modal-copy" id="link-modal-copy">粘贴本地文件路径或网页链接，插入后双击卡片即可打开。</p>
+      </div>
+      <div class="link-form">
+        <label class="form-field" for="link-url-input">
+          <span class="form-label">文件链接</span>
+          <div class="input-with-action">
+            <input class="text-input" id="link-url-input" type="text" placeholder="例如 D:\资料\方案.pdf、file:///D:/资料/方案.pdf 或 https://example.com" autocomplete="off" spellcheck="false" maxlength="2048">
+            <button class="btn" id="link-paste-btn" type="button">粘贴</button>
+          </div>
+        </label>
+        <label class="form-field" for="link-label-input">
+          <span class="form-label">显示名称 <em>可选</em></span>
+          <input class="text-input" id="link-label-input" type="text" placeholder="默认使用文件名" maxlength="80" autocomplete="off">
+        </label>
+        <p class="form-error" id="link-error" role="alert" hidden></p>
+        <p class="form-note" id="link-note">支持本地文件路径、file:// 链接、http(s) 链接。通过 http:// 预览服务访问时，浏览器通常会拦截网页到本地文件的跳转；这时会复制路径，直接打开 index.html 即可正常跳转。</p>
+      </div>
+      <div class="link-modal-foot">
+        <button class="btn" id="link-cancel" type="button">取消</button>
+        <button class="btn primary" id="link-confirm" type="button">插入</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="markdown-modal" hidden>
+    <div class="modal-card md-modal-card" role="dialog" aria-modal="true" aria-labelledby="markdown-modal-title">
+      <button class="modal-close icon-btn" id="markdown-close" type="button" data-icon="close" aria-label="关闭 Markdown 窗口"></button>
+      <div class="link-modal-head">
+        <span class="eyebrow">MARKDOWN</span>
+        <h2 class="link-modal-title" id="markdown-modal-title">插入 Markdown</h2>
+        <p class="link-modal-copy" id="markdown-modal-copy">粘贴或输入 Markdown，插入后会渲染成画布卡片。</p>
+      </div>
+      <div class="md-form">
+        <div class="md-toolbar" id="markdown-toolbar" role="toolbar" aria-label="Markdown 快捷格式">
+          <div class="md-tool-group" role="group" aria-label="文字样式">
+            <button type="button" class="md-tool" data-md-action="bold" title="加粗" aria-label="加粗"><span data-icon="bold" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="italic" title="斜体" aria-label="斜体"><span data-icon="italic" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="underline" title="下划线" aria-label="下划线"><span data-icon="underline" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="strike" title="删除线" aria-label="删除线"><span data-icon="strike" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="inline-code" title="行内代码" aria-label="行内代码"><span data-icon="code" data-size="16"></span></button>
+          </div>
+          <span class="md-tool-sep" aria-hidden="true"></span>
+          <div class="md-tool-group" role="group" aria-label="章节标题">
+            <button type="button" class="md-tool md-tool-heading" data-md-action="h1" title="一级章节标题（H1）" aria-label="一级章节标题（H1）">H1</button>
+            <button type="button" class="md-tool md-tool-heading" data-md-action="h2" title="二级章节标题（H2）" aria-label="二级章节标题（H2）">H2</button>
+            <button type="button" class="md-tool md-tool-heading" data-md-action="h3" title="三级章节标题（H3）" aria-label="三级章节标题（H3）">H3</button>
+          </div>
+          <span class="md-tool-sep" aria-hidden="true"></span>
+          <div class="md-tool-group" role="group" aria-label="列表与引用">
+            <button type="button" class="md-tool" data-md-action="ul" title="无序列表" aria-label="无序列表"><span data-icon="list" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="ol" title="有序列表" aria-label="有序列表"><span data-icon="listOrdered" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="task" title="任务列表" aria-label="任务列表"><span data-icon="listTodo" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="quote" title="引用" aria-label="引用"><span data-icon="quote" data-size="16"></span></button>
+          </div>
+          <span class="md-tool-sep" aria-hidden="true"></span>
+          <div class="md-tool-group" role="group" aria-label="插入内容">
+            <button type="button" class="md-tool" data-md-action="link" title="插入链接" aria-label="插入链接"><span data-icon="link" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="code-block" title="代码块" aria-label="代码块"><span data-icon="codeBlock" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="table" title="表格" aria-label="表格"><span data-icon="table" data-size="16"></span></button>
+            <button type="button" class="md-tool" data-md-action="hr" title="分隔线" aria-label="分隔线"><span data-icon="minus" data-size="16"></span></button>
+          </div>
+        </div>
+        <textarea class="md-source-input" id="markdown-source-input" aria-label="Markdown 内容" spellcheck="false" placeholder="# 标题&#10;&#10;支持 **加粗**、*斜体*、&lt;u&gt;下划线&lt;/u&gt;、`行内代码` 和 [链接](https://example.com)。&#10;&#10;- 列表项&#10;> 引用文字"></textarea>
+        <p class="form-error" id="markdown-error" role="alert" hidden></p>
+        <p class="form-note">支持标题、粗体、斜体、下划线、删除线、列表、任务列表、引用、代码块、表格、分隔线和链接文本；上方按钮可按当前选区或当前行插入格式，H1–H3 对应一至三级章节标题。图片显示为 [图片] 占位。按 Ctrl + Enter 保存，Esc 取消。</p>
+      </div>
+      <div class="link-modal-foot">
+        <button class="btn" id="markdown-cancel" type="button">取消</button>
+        <button class="btn primary" id="markdown-confirm" type="button">插入</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="comment-popover" id="comment-modal" hidden>
+    <div class="modal-card comment-modal-card" role="dialog" aria-modal="false" aria-labelledby="comment-modal-title">
+      <button class="modal-close icon-btn" id="comment-close" type="button" data-icon="close" aria-label="关闭批注编辑"></button>
+      <div class="link-modal-head">
+        <span class="eyebrow">ANNOTATION</span>
+        <h2 class="link-modal-title" id="comment-modal-title">添加批注</h2>
+          <p class="link-modal-copy" id="comment-modal-copy">保存后会汇总到对象右上角的数量圆圈中，点击圆圈会在原位置展开为批注框。</p>
+        <p class="comment-target" id="comment-modal-target" hidden></p>
+      </div>
+      <div class="comment-form">
+        <textarea class="comment-text-input" id="comment-text-input" aria-label="批注内容" placeholder="写下你的批注..." maxlength="2000" spellcheck="false"></textarea>
+        <p class="form-error" id="comment-error" role="alert" hidden></p>
+          <p class="form-note">批注会汇总为对象右上角的数量圆圈并跟随移动，圆圈只压住对象一角；点击圆圈会在原位置展开为批注框，收起后恢复。也可以用连线工具吸附到圆圈。按 Ctrl + Enter 保存，Esc 取消。</p>
+      </div>
+      <div class="link-modal-foot comment-modal-foot">
+        <button class="btn danger" id="comment-delete" type="button" hidden>删除批注</button>
+        <span class="comment-foot-spacer"></span>
+        <button class="btn" id="comment-cancel" type="button">取消</button>
+        <button class="btn primary" id="comment-confirm" type="button">添加批注</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="todo-modal" hidden>
+    <div class="modal-card todo-modal-card" role="dialog" aria-modal="true" aria-labelledby="todo-modal-title">
+      <button class="modal-close icon-btn" id="todo-close" type="button" data-icon="close" aria-label="关闭待办窗口"></button>
+      <div class="link-modal-head">
+        <span class="eyebrow">CHECKLIST</span>
+        <h2 class="link-modal-title" id="todo-modal-title">添加待办</h2>
+        <p class="link-modal-copy" id="todo-modal-copy">待办清单会以卡片形式放在画布上。</p>
+      </div>
+      <div class="link-form">
+        <div class="form-field">
+          <label class="form-label" for="todo-title-input">标题</label>
+          <input class="text-input" id="todo-title-input" type="text" maxlength="80" placeholder="待办清单" autocomplete="off">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="todo-items-input">待办事项 <em>每行一条</em></label>
+          <textarea class="todo-items-input" id="todo-items-input" maxlength="4000" spellcheck="false" placeholder="[ ] 准备发布材料&#10;[ ] 通知团队"></textarea>
+        </div>
+        <p class="form-error" id="todo-error" role="alert" hidden></p>
+        <p class="form-note">每行一条待办；在行首写 [x] 表示已完成，写 [ ] 或直接写字表示未完成。也可以保存后在卡片上直接勾选。按 Ctrl + Enter 保存，Esc 取消。</p>
+      </div>
+      <div class="link-modal-foot">
+        <button class="btn" id="todo-cancel" type="button">取消</button>
+        <button class="btn primary" id="todo-confirm" type="button">添加待办</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="connector-shapes-modal" hidden>
+    <div class="modal-card connector-modal-card" role="dialog" aria-modal="true" aria-labelledby="connector-shapes-modal-title">
+      <button class="modal-close icon-btn" id="connector-shapes-close" type="button" data-icon="close" aria-label="关闭连线终点形状设置"></button>
+      <div class="link-modal-head">
+        <span class="eyebrow">CONNECTOR TARGET</span>
+        <h2 class="link-modal-title" id="connector-shapes-modal-title">连线终点形状</h2>
+        <p class="link-modal-copy">勾选拖出连线、终点落在空白处时，候选框中出现的常用形状。</p>
+      </div>
+      <div class="connector-shapes-form">
+        <div class="connector-shapes-list" id="connector-shapes-list"></div>
+        <p class="form-error" id="connector-shapes-error" role="alert" hidden></p>
+        <p class="form-note">这里只影响拖出线条后终点落空时显示的候选形状；点击形状后会在终点创建并让线条指向它。至少保留一种形状。</p>
+      </div>
+      <div class="link-modal-foot">
+        <button class="btn" id="connector-shapes-reset" type="button">恢复默认</button>
+        <span class="comment-foot-spacer"></span>
+        <button class="btn" id="connector-shapes-cancel" type="button">取消</button>
+        <button class="btn primary" id="connector-shapes-save" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/markdown.js"></script>
+  <script src="js/todo.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/inspector.js"></script>
+  <script src="js/actions.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

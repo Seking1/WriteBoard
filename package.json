@@ -1,0 +1,13 @@
+{
+  "name": "moban-whiteboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "墨板——一个零依赖的网页白板：自由绘制、流程图、思维导图、Markdown、待办、批注、表格、文本与连线。",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
